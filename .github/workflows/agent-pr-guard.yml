@@ -1,0 +1,22 @@
+name: agent-pr-guard
+on:
+  pull_request:
+    branches: [main, master]
+permissions:
+  contents: read
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Guard (agent/* branches only)
+        if: startsWith(github.head_ref, 'agent/')
+        run: bash .github/scripts/agent-guard.sh "origin/${{ github.base_ref }}"
+      - name: Syntax check changed JS and HTML (all PRs)
+        run: |
+          base="origin/${{ github.base_ref }}"
+          for f in $(git diff --name-only --diff-filter=ACMR "$base"...HEAD | grep -E '\.js$' || true); do node --check "$f"; done
+          html=$(git diff --name-only --diff-filter=ACMR "$base"...HEAD | grep -E '\.html$' || true)
+          if [ -n "$html" ]; then npx --yes htmlhint@1 --rules tag-pair,attr-no-duplication $html; fi
